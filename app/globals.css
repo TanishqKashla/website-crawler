@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+/* ─── Design System Tokens ─── */
+@theme inline {
+  /* Primary */
+  --color-primary: #330064;
+  --color-primary-hover: #26004d;
+  --color-primary-light: #e8d5f5;
+  --color-primary-50: #f5eeff;
+
+  /* Neutral */
+  --color-background: #FFFFFF;
+  --color-card: #FFFFFF;
+  --color-border: #E5E7EB;
+  --color-border-light: #F1F5F9;
+
+  /* Text */
+  --color-foreground: #111827;
+  --color-muted: #64748B;
+  --color-muted-light: #94A3B8;
+
+  /* Navbar */
+  --color-navbar: #330064;
+  --color-navbar-text: #FFFFFF;
+
+  /* Sidebar */
+  --color-sidebar: #F9FAFB;
+  --color-sidebar-hover: #F3F0F8;
+  --color-sidebar-active: #f5eeff;
+  --color-sidebar-active-text: #330064;
+  --color-sidebar-active-border: #330064;
+
+  /* Severity */
+  --color-critical: #EF4444;
+  --color-critical-bg: #FEF2F2;
+  --color-serious: #8B5CF6;
+  --color-serious-bg: #F5F3FF;
+  --color-moderate: #F59E0B;
+  --color-moderate-bg: #FFFBEB;
+  --color-minor: #9CA3AF;
+  --color-minor-bg: #F9FAFB;
+
+  /* Status */
+  --color-pass: #10B981;
+  --color-pass-bg: #ECFDF5;
+  --color-fail: #EF4444;
+  --color-fail-bg: #FEF2F2;
+  --color-partial: #F59E0B;
+  --color-partial-bg: #FFFBEB;
+
+  /* Fonts */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
+  --shadow-card-hover: 0 4px 12px 0 rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+  --shadow-navbar: 0 1px 3px 0 rgba(0, 0, 0, 0.12);
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  /* Spacing (just extended) */
+  --spacing-18: 4.5rem;
+  --spacing-88: 22rem;
+}
+
+/* ─── Base Styles ─── */
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* ─── Focus Visible (accessibility) ─── */
+*:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ─── Transition defaults ─── */
+.transition-default {
+  transition: all 0.15s ease-in-out;
+}
+
+/* ─── Reduced Motion (accessibility) ─── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ─── Print Styles ─── */
+@media print {
+  nav, aside, .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  body {
+    background: white !important;
+  }
+}
