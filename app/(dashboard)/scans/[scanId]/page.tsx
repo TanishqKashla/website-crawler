@@ -20,6 +20,10 @@ import {
   Activity,
   FileDown,
   ChevronDown,
+  Code,
+  ExternalLink,
+  Copy,
+  Check,
 } from "lucide-react";
 import Card, { CardHeader, CardTitle } from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -33,6 +37,23 @@ import WcagConformanceGrid from "@/components/reports/WcagConformanceGrid";
 import IssuesByCategory from "@/components/reports/IssuesByCategory";
 
 type Tab = "summary" | "issues" | "logs";
+
+interface IssueNode {
+  html: string;
+  target: string[];
+  failureSummary: string;
+  pageUrl: string;
+}
+
+interface DetailedRule {
+  ruleId: string;
+  impact: string;
+  description: string;
+  help: string;
+  helpUrl: string;
+  wcagTags: string[];
+  nodes: IssueNode[];
+}
 
 interface ScanDetail {
   _id: string;
@@ -89,6 +110,12 @@ export default function ScanDetailPage({
   const exportBtnRef = useRef<HTMLButtonElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const [stopping, setStopping] = useState(false);
+  const [detailedRules, setDetailedRules] = useState<DetailedRule[]>([]);
+  const [issuesLoading, setIssuesLoading] = useState(false);
+  const [issuesFetched, setIssuesFetched] = useState(false);
+  const [expandedRules, setExpandedRules] = useState<Set<string>>(new Set());
+  const [copiedSelector, setCopiedSelector] = useState<string | null>(null);
+  const [issueFilter, setIssueFilter] = useState<string>("all");
 
   const fetchScan = useCallback(async () => {
     try {
@@ -188,6 +215,41 @@ export default function ScanDetailPage({
     catch (err) { console.error("Stop failed:", err); }
     finally { setStopping(false); }
   };
+
+  // Fetch detailed issues when Issues tab is opened
+  useEffect(() => {
+    if (activeTab !== "issues" || issuesFetched || issuesLoading) return;
+    if (!scan || isRunning) return;
+
+    setIssuesLoading(true);
+    fetch(`/api/scans/${scanId}/issues`)
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data) => {
+        setDetailedRules(data.rules || []);
+        setIssuesFetched(true);
+      })
+      .catch(() => {})
+      .finally(() => setIssuesLoading(false));
+  }, [activeTab, scanId, issuesFetched, issuesLoading, scan, isRunning]);
+
+  const toggleRule = (ruleId: string) => {
+    setExpandedRules((prev) => {
+      const next = new Set(prev);
+      if (next.has(ruleId)) next.delete(ruleId);
+      else next.add(ruleId);
+      return next;
+    });
+  };
+
+  const copySelector = (selector: string) => {
+    navigator.clipboard?.writeText(selector);
+    setCopiedSelector(selector);
+    setTimeout(() => setCopiedSelector(null), 2000);
+  };
+
+  const filteredRules = detailedRules.filter(
+    (r) => issueFilter === "all" || r.impact === issueFilter
+  );
 
   if (loading) return <LoadingPage />;
 
@@ -596,49 +658,177 @@ export default function ScanDetailPage({
       {activeTab === "issues" && (
         <Card padding="none">
           <div className="px-6 pt-5 pb-4 border-b border-border">
-            <CardHeader className="mb-0">
-              <CardTitle>All Issues</CardTitle>
-              {report?.breakdown?.wcagSummary?.topRules && (
-                <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary">
-                  {report.breakdown.wcagSummary.topRules.length} rules
-                </span>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <CardHeader className="mb-0">
+                <CardTitle>All Issues</CardTitle>
+                {detailedRules.length > 0 && (
+                  <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                    {detailedRules.length} rules &middot; {detailedRules.reduce((s, r) => s + r.nodes.length, 0)} elements
+                  </span>
+                )}
+              </CardHeader>
+              {detailedRules.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  {["all", "critical", "serious", "moderate", "minor"].map((f) => (
+                    <button
+                      key={f}
+                      onClick={() => setIssueFilter(f)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
+                        issueFilter === f
+                          ? "bg-primary text-white"
+                          : "bg-sidebar text-muted hover:bg-sidebar-hover hover:text-foreground"
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
               )}
-            </CardHeader>
+            </div>
           </div>
 
-          {report?.breakdown?.wcagSummary?.topRules ? (
-            <div>
-              {report.breakdown.wcagSummary.topRules.map((rule, i) => (
-                <div
-                  key={i}
-                  className="flex items-start gap-4 border-b border-border-light px-6 py-4 last:border-0 hover:bg-sidebar-hover transition-colors"
-                >
-                  <div className="shrink-0 pt-0.5">
-                    <Badge variant={rule.impact as "critical" | "serious" | "moderate" | "minor"} size="sm" dot>
-                      {rule.impact}
-                    </Badge>
+          {issuesLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="h-5 w-5 animate-spin text-muted mr-2" />
+              <span className="text-sm text-muted">Loading issue details...</span>
+            </div>
+          ) : filteredRules.length > 0 ? (
+            <div className="divide-y divide-border-light">
+              {filteredRules.map((rule) => {
+                const isExpanded = expandedRules.has(rule.ruleId);
+                // Unique pages affected
+                const affectedPages = new Set(rule.nodes.map((n) => n.pageUrl));
+                return (
+                  <div key={rule.ruleId}>
+                    {/* Rule header row */}
+                    <button
+                      onClick={() => toggleRule(rule.ruleId)}
+                      className="flex w-full items-start gap-4 px-6 py-4 text-left hover:bg-sidebar-hover transition-colors"
+                    >
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 mt-0.5 text-muted transition-transform duration-200 ${
+                          isExpanded ? "rotate-0" : "-rotate-90"
+                        }`}
+                      />
+                      <div className="shrink-0 pt-0.5">
+                        <Badge variant={rule.impact as "critical" | "serious" | "moderate" | "minor"} size="sm" dot>
+                          {rule.impact}
+                        </Badge>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-foreground">{rule.help || rule.ruleId}</p>
+                        <p className="text-xs text-muted mt-0.5 font-mono">{rule.ruleId}</p>
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                          {rule.wcagTags.length > 0 && (
+                            <span className="text-[10px] text-muted-light">
+                              WCAG: {rule.wcagTags.filter((t) => /^\d/.test(t)).join(", ") || rule.wcagTags.join(", ")}
+                            </span>
+                          )}
+                          <span className="text-[10px] text-muted-light">
+                            {affectedPages.size} page{affectedPages.size !== 1 ? "s" : ""}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span className="text-sm font-bold text-foreground">{rule.nodes.length}</span>
+                        <p className="text-[10px] text-muted">element{rule.nodes.length !== 1 ? "s" : ""}</p>
+                      </div>
+                    </button>
+
+                    {/* Expanded: element details */}
+                    {isExpanded && (
+                      <div className="border-t border-border-light bg-sidebar/50">
+                        {/* Rule description */}
+                        {rule.description && (
+                          <div className="px-6 py-3 border-b border-border-light">
+                            <p className="text-xs text-muted">{rule.description}</p>
+                            {rule.helpUrl && (
+                              <a
+                                href={rule.helpUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary-hover mt-1"
+                              >
+                                Learn more <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Node list */}
+                        <div className="divide-y divide-border-light">
+                          {rule.nodes.map((node, ni) => (
+                            <div key={ni} className="px-6 py-3">
+                              <div className="flex items-start gap-3">
+                                <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded bg-border text-[10px] font-bold text-muted mt-0.5">
+                                  {ni + 1}
+                                </span>
+                                <div className="flex-1 min-w-0 space-y-2">
+                                  {/* Page URL */}
+                                  <div className="flex items-center gap-1.5 text-xs text-muted">
+                                    <Globe className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">{node.pageUrl}</span>
+                                  </div>
+
+                                  {/* CSS Selector */}
+                                  {node.target.length > 0 && (
+                                    <div className="flex items-start gap-1.5">
+                                      <Code className="h-3 w-3 shrink-0 text-muted mt-0.5" />
+                                      <div className="flex-1 min-w-0 flex items-center gap-1.5">
+                                        <code className="text-xs font-mono text-primary bg-primary-50 px-1.5 py-0.5 rounded break-all">
+                                          {node.target.join(" > ")}
+                                        </code>
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            copySelector(node.target.join(" > "));
+                                          }}
+                                          className="shrink-0 p-0.5 rounded hover:bg-border transition-colors"
+                                          title="Copy selector"
+                                        >
+                                          {copiedSelector === node.target.join(" > ") ? (
+                                            <Check className="h-3 w-3 text-emerald-500" />
+                                          ) : (
+                                            <Copy className="h-3 w-3 text-muted" />
+                                          )}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {/* HTML snippet */}
+                                  {node.html && (
+                                    <pre className="text-xs font-mono bg-card border border-border rounded-lg p-2.5 overflow-x-auto text-foreground whitespace-pre-wrap break-all">
+                                      {node.html}
+                                    </pre>
+                                  )}
+
+                                  {/* Failure summary */}
+                                  {node.failureSummary && (
+                                    <div className="rounded-lg bg-red-50 border border-red-100 px-3 py-2">
+                                      <p className="text-xs text-red-700 whitespace-pre-wrap">{node.failureSummary}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-foreground font-mono">{rule.ruleId}</p>
-                    <p className="text-xs text-muted mt-0.5">
-                      {rule.principle}
-                      {rule.wcag.length > 0 && (
-                        <span className="ml-2 text-muted-light">
-                          WCAG: {rule.wcag.join(", ")}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <span className="text-sm font-bold text-foreground">{rule.count}</span>
-                    <p className="text-[10px] text-muted">instance{rule.count !== 1 ? "s" : ""}</p>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="py-12 text-center text-sm text-muted">
-              {isRunning ? "Scan in progress..." : "No issues data available"}
+              {isRunning
+                ? "Scan in progress..."
+                : issuesFetched
+                  ? issueFilter !== "all"
+                    ? `No ${issueFilter} issues found`
+                    : "No issues found"
+                  : "No issues data available"}
             </p>
           )}
         </Card>

@@ -12,7 +12,9 @@
       "Bash(find '/d/TANISHQ KASHLA/EnableUser/accessibility-scanner-website' -type f \\\\\\(-name Dockerfile -o -name docker-compose* -o -name .github -o -name *.yml -o -name *.yaml \\\\\\))",
       "Bash(REDIS_URL= npm run build)",
       "Bash(cd /d/TANISHQ KASHLA/EnableUser/accessibility-scanner-website)",
-      "Bash(xargs grep:*)"
+      "Bash(xargs grep:*)",
+      "Bash(npx next:*)",
+      "Bash(grep -E \"\\\\.\\(ts|tsx\\)$\")"
     ]
   }
 }
