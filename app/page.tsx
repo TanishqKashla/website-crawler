@@ -1,802 +1,302 @@
-'use client';
-import Link from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Shield,
-  BarChart3,
-  FileText,
-  Globe,
-  Zap,
-  Monitor,
-  Download,
-  GitBranch,
-  Building2,
-  LogIn,
-  XCircle,
-  ChevronDown,
-} from "lucide-react";
-import Button from "@/components/ui/Button";
-import 'enablestack-widget';
+"use client";
 
-// ── Data ─────────────────────────────────────────────────────────────────────
+import { useState, useRef, useCallback } from "react";
 
-const problems = [
-  "Manual audits are slow and prohibitively expensive",
-  "Legal exposure from WCAG non-compliance grows yearly",
-  "Development teams lack clear, actionable guidance",
-  "Inconsistent reporting across projects and vendors",
-];
+interface CrawlStats {
+  totalUrls: number;
+  pagesScanned: number;
+  patterns: Record<string, number>;
+  sitemapFound: boolean;
+  durationMs: number;
+}
 
-const solutions = [
-  "Automated testing in minutes, not weeks",
-  "Real-time WCAG issue detection and compliance scoring",
-  "Developer-friendly, prioritised, actionable insights",
-  "Exportable, tamper-evident compliance evidence packages",
-];
+export default function Home() {
+  const [url, setUrl] = useState("");
+  const [maxPages, setMaxPages] = useState(100);
+  const [maxDepth, setMaxDepth] = useState(3);
 
-const features = [
-  {
-    icon: Zap,
-    title: "Automated Accessibility Audits",
-    description:
-      "Playwright + axe-core pipeline delivers deterministic, repeatable WCAG results across your entire site.",
-  },
-  {
-    icon: Shield,
-    title: "WCAG 2.1 AA Compliance Engine",
-    description:
-      "Full coverage of WCAG 2.1 Level AA criteria with impact scoring and remediation priority ranking.",
-  },
-  {
-    icon: FileText,
-    title: "Detailed Issue Reports",
-    description:
-      "Every violation surfaced with element selectors, WCAG success criteria references, and guided fixes.",
-  },
-  {
-    icon: Monitor,
-    title: "Continuous Monitoring",
-    description:
-      "Schedule recurring audits to catch accessibility regressions before they reach production.",
-  },
-  {
-    icon: GitBranch,
-    title: "Developer Integrations",
-    description:
-      "Connect to your CI/CD pipeline via REST API, webhooks, and GitHub Actions support.",
-  },
-  {
-    icon: Download,
-    title: "Exportable Reports",
-    description:
-      "PDF, CSV, and JSON exports with SHA-256 tamper-evident hashing — audit trails built in.",
-  },
-];
+  const [crawling, setCrawling] = useState(false);
+  const [status, setStatus] = useState("");
+  const [urls, setUrls] = useState<string[]>([]);
+  const [stats, setStats] = useState<CrawlStats | null>(null);
+  const [error, setError] = useState("");
 
-const steps = [
-  {
-    number: "01",
-    title: "Connect your website",
-    description:
-      "Enter your URL and configure crawl depth. EnableStack handles discovery, sitemap parsing, and page inventory automatically.",
-  },
-  {
-    number: "02",
-    title: "Run automated audit",
-    description:
-      "Our engine crawls every page, executes axe-core against the live DOM, and scores compliance in real time.",
-  },
-  {
-    number: "03",
-    title: "Fix with guided insights",
-    description:
-      "Review violations by severity, export evidence packages, and track remediation progress over time.",
-  },
-];
+  const abortRef = useRef<AbortController | null>(null);
 
-const stats = [
-  { value: "80%", label: "Reduction in audit time" },
-  { value: "100+", label: "WCAG criteria tested" },
-  { value: "< 5 min", label: "Time to first report" },
-  { value: "Zero", label: "Compliance surprises" },
-];
+  const startCrawl = useCallback(async () => {
+    if (!url.trim()) return;
 
-const useCases = [
-  {
-    icon: Building2,
-    title: "Banks & Financial Institutions",
-    description:
-      "Meet regulatory mandates and reduce legal exposure across digital banking products and customer portals.",
-  },
-  {
-    icon: Globe,
-    title: "Government & Public Sector",
-    description:
-      "Comply with Section 508, ADA, and EN 301 549 with audit trails that withstand procurement scrutiny.",
-  },
-  {
-    icon: Zap,
-    title: "SaaS Companies",
-    description:
-      "Integrate accessibility testing into your release pipeline to ship compliant features without slowing delivery.",
-  },
-  {
-    icon: BarChart3,
-    title: "E-commerce Platforms",
-    description:
-      "Ensure every customer — regardless of ability — can discover, evaluate, and complete their purchase journey.",
-  },
-];
+    setCrawling(true);
+    setUrls([]);
+    setStats(null);
+    setError("");
+    setStatus("Starting crawl...");
 
-const pricing = [
-  {
-    name: "Starter",
-    price: "Free",
-    period: null,
-    description: "For individuals exploring accessibility compliance.",
-    features: [
-      "5 scans per month",
-      "Up to 10 pages per scan",
-      "PDF & CSV export",
-      "Email support",
-    ],
-    cta: "Start Free",
-    href: "/register",
-    highlight: false,
-  },
-  {
-    name: "Pro",
-    price: "$49",
-    period: "/month",
-    description: "For teams serious about continuous compliance.",
-    features: [
-      "Unlimited scans",
-      "Up to 500 pages per scan",
-      "Scheduled audits",
-      "Shareable report links",
-      "Priority support",
-      "API access",
-    ],
-    cta: "Start Pro Trial",
-    href: "/register",
-    highlight: true,
-  },
-  {
-    name: "Enterprise",
-    price: "Custom",
-    period: null,
-    description: "For organisations with advanced requirements.",
-    features: [
-      "Unlimited everything",
-      "SSO & SAML",
-      "Custom integrations",
-      "Dedicated success manager",
-      "SLA guarantees",
-      "On-premise option",
-    ],
-    cta: "Contact Sales",
-    href: "/register",
-    highlight: false,
-  },
-];
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-const faqs = [
-  {
-    q: "What is WCAG 2.1 AA?",
-    a: "WCAG (Web Content Accessibility Guidelines) 2.1 Level AA is the internationally recognised standard for digital accessibility. Meeting AA compliance is legally required in many jurisdictions and ensures your content is accessible to users with disabilities.",
-  },
-  {
-    q: "Is web accessibility legally required?",
-    a: "Yes — in many countries and sectors. The ADA (USA), EN 301 549 (EU), AODA (Canada), and similar legislation require digital accessibility. Non-compliance can result in litigation, fines, and significant reputational harm.",
-  },
-  {
-    q: "How accurate is the automated testing?",
-    a: "EnableStack uses axe-core, the industry-leading accessibility engine trusted by Microsoft, Google, and Deloitte. Automated tools detect approximately 30–40% of WCAG violations. We surface all automatable issues and clearly flag areas that require manual review.",
-  },
-  {
-    q: "Does EnableStack replace manual audits?",
-    a: "No — and we are transparent about that. Automated scanning accelerates and supplements expert review. Our reports identify every automatable violation and guide your team through the manual checks that remain, giving you a complete compliance picture.",
-  },
-  {
-    q: "What integrations are supported?",
-    a: "EnableStack provides a REST API, webhook notifications, and CI/CD pipeline support. Native integrations for GitHub Actions, GitLab CI, and Jira are on the roadmap. Enterprise plans include custom integration support.",
-  },
-];
+    try {
+      const res = await fetch("/api/crawl", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: url.trim(), maxPages, maxDepth }),
+        signal: controller.signal,
+      });
 
-const complianceBadges = [
-  "SOC 2 Ready",
-  "GDPR Compliant",
-  "WCAG 2.1 AA",
-  "ADA",
-  "Section 508",
-  "EN 301 549",
-];
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({ error: "Request failed" }));
+        setError(data.error || `HTTP ${res.status}`);
+        setCrawling(false);
+        return;
+      }
 
-// ── Page ─────────────────────────────────────────────────────────────────────
+      const reader = res.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
 
-export default function HomePage() {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        let eventType = "";
+        for (const line of lines) {
+          if (line.startsWith("event: ")) {
+            eventType = line.slice(7);
+          } else if (line.startsWith("data: ") && eventType) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (eventType === "url") {
+                setUrls((prev) => [...prev, data.url]);
+              } else if (eventType === "progress") {
+                setStatus(data.status);
+              } else if (eventType === "complete") {
+                setStats(data);
+                setStatus("");
+              } else if (eventType === "error") {
+                setError(data.message);
+              }
+            } catch {
+              /* malformed SSE data */
+            }
+            eventType = "";
+          }
+        }
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setStatus("Crawl stopped.");
+      } else {
+        setError(err instanceof Error ? err.message : "Connection failed");
+      }
+    } finally {
+      setCrawling(false);
+      abortRef.current = null;
+    }
+  }, [url, maxPages, maxDepth]);
+
+  const stopCrawl = () => {
+    abortRef.current?.abort();
+  };
+
+  const downloadTxt = () => {
+    const text = urls.join("\n");
+    const blob = new Blob([text], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    try {
+      a.download = `${new URL(url).hostname}-urls.txt`;
+    } catch {
+      a.download = "crawled-urls.txt";
+    }
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const formatDuration = (ms: number) => {
+    if (ms < 1000) return `${ms}ms`;
+    return `${(ms / 1000).toFixed(1)}s`;
+  };
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-zinc-50 flex items-start justify-center px-4 pt-16 pb-20">
+      <div className="w-full max-w-2xl space-y-6">
+        {/* Header */}
+        <div>
+          <h1 className="text-2xl font-bold text-zinc-900 tracking-tight">Website Crawler</h1>
+          <p className="text-sm text-zinc-500 mt-1">
+            Discover, deduplicate, and download all links from any website.
+          </p>
+        </div>
 
-      {/* ── Navbar ─────────────────────────────────────────────────────────── */}
-      <nav
-        className="sticky top-0 z-50 flex h-16 items-center justify-between border-b border-border bg-white/95 backdrop-blur-sm px-6 lg:px-10"
-        role="navigation"
-        aria-label="Main navigation"
-      >
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-            <Shield className="h-5 w-5 text-white" strokeWidth={2.5} />
+        {/* Input Form */}
+        <div className="bg-white rounded-xl border border-zinc-200 p-5 space-y-4 shadow-sm">
+          <div>
+            <label htmlFor="url" className="block text-sm font-medium text-zinc-700 mb-1.5">
+              Website URL
+            </label>
+            <input
+              id="url"
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://example.com"
+              disabled={crawling}
+              onKeyDown={(e) => e.key === "Enter" && !crawling && startCrawl()}
+              className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent disabled:opacity-50 disabled:bg-zinc-50"
+            />
           </div>
-          <span className="text-lg font-bold text-foreground tracking-tight">
-            EnableStack
-          </span>
-        </Link>
 
-        <div className="hidden md:flex items-center gap-8 text-sm font-medium text-muted">
-          <a href="#features" className="hover:text-foreground transition-colors">
-            Features
-          </a>
-          <a href="#how-it-works" className="hover:text-foreground transition-colors">
-            How it works
-          </a>
-          <a href="#pricing" className="hover:text-foreground transition-colors">
-            Pricing
-          </a>
-          <a href="#faq" className="hover:text-foreground transition-colors">
-            FAQ
-          </a>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Link href="/login">
-            <Button variant="ghost" size="sm" icon={<LogIn className="h-4 w-4" />}>
-              Sign In
-            </Button>
-          </Link>
-          <Link href="/register">
-            <Button size="sm">Get Started</Button>
-          </Link>
-        </div>
-      </nav>
-
-      {/* ── Hero ───────────────────────────────────────────────────────────── */}
-      <section className="mx-auto max-w-6xl px-6 lg:px-10 pt-20 pb-24">
-        <div className="grid gap-14 lg:grid-cols-2 lg:items-center">
-
-          {/* Left — copy + CTAs */}
-          <div className="space-y-8">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary-50 px-4 py-1.5 text-xs font-semibold text-primary">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
-              Compliance-grade accessibility auditing
+          <div className="flex gap-4">
+            <div className="flex-1">
+              <label htmlFor="maxPages" className="block text-xs font-medium text-zinc-500 mb-1">
+                Max Pages
+              </label>
+              <input
+                id="maxPages"
+                type="number"
+                value={maxPages}
+                onChange={(e) => setMaxPages(Number(e.target.value) || 100)}
+                min={1}
+                max={500}
+                disabled={crawling}
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent disabled:opacity-50 disabled:bg-zinc-50"
+              />
             </div>
-
-            <div className="space-y-5">
-              <h1 className="text-5xl font-bold leading-[1.1] tracking-tight text-foreground lg:text-6xl">
-                Accessibility<br />Compliance,{" "}
-                <span className="text-primary">Simplified.</span>
-              </h1>
-              <p className="text-lg text-muted leading-relaxed max-w-xl">
-                Audit, test, and ensure your digital products meet WCAG&nbsp;2.1&nbsp;AA
-                standards — automatically, at scale, with evidence your legal team
-                will thank you for.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Link href="/register">
-                <Button size="lg" icon={<ArrowRight className="h-4 w-4" />}>
-                  Start Free Audit
-                </Button>
-              </Link>
-              <Link href="/register">
-                <Button variant="outline" size="lg">
-                  Request Demo
-                </Button>
-              </Link>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-6 text-sm text-muted pt-1">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-pass" aria-hidden="true" />
-                No credit card required
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-pass" aria-hidden="true" />
-                WCAG 2.1 AA ready
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-pass" aria-hidden="true" />
-                First report in 5 minutes
-              </span>
+            <div className="flex-1">
+              <label htmlFor="maxDepth" className="block text-xs font-medium text-zinc-500 mb-1">
+                Max Depth
+              </label>
+              <input
+                id="maxDepth"
+                type="number"
+                value={maxDepth}
+                onChange={(e) => setMaxDepth(Number(e.target.value) || 3)}
+                min={1}
+                max={10}
+                disabled={crawling}
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent disabled:opacity-50 disabled:bg-zinc-50"
+              />
             </div>
           </div>
 
-          {/* Right — product preview */}
-          <div
-            className="rounded-2xl border border-border bg-card p-6 space-y-5"
-            style={{ boxShadow: "var(--shadow-card-hover)" }}
-          >
+          <div className="flex gap-3">
+            <button
+              onClick={startCrawl}
+              disabled={crawling || !url.trim()}
+              className="flex-1 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              {crawling ? "Crawling..." : "Start Crawl"}
+            </button>
+            {crawling && (
+              <button
+                onClick={stopCrawl}
+                className="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 transition-colors"
+              >
+                Stop
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Error */}
+        {error && (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {/* Progress */}
+        {crawling && status && (
+          <div className="text-sm text-zinc-500 truncate">
+            <span className="inline-block w-2 h-2 bg-zinc-400 rounded-full animate-pulse mr-2 align-middle" />
+            {status}
+          </div>
+        )}
+
+        {/* Results */}
+        {urls.length > 0 && (
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-                  Live Audit Preview
-                </p>
-                <p className="mt-1 text-sm font-semibold text-foreground">example.com</p>
-              </div>
-              <div className="flex items-center gap-2 rounded-lg border border-pass/30 bg-pass-bg px-3 py-1.5">
-                <span className="h-2 w-2 rounded-full bg-pass" aria-hidden="true" />
-                <span className="text-xs font-bold text-pass">88 / 100</span>
-              </div>
-            </div>
-
-            <div className="h-px bg-border" />
-
-            <div className="space-y-2">
-              {[
-                { label: "Critical", count: 0, color: "text-critical", bg: "bg-critical-bg" },
-                { label: "Serious", count: 3, color: "text-serious", bg: "bg-serious-bg" },
-                { label: "Moderate", count: 7, color: "text-moderate", bg: "bg-moderate-bg" },
-                { label: "Minor", count: 12, color: "text-minor", bg: "bg-minor-bg" },
-              ].map(({ label, count, color, bg }) => (
-                <div
-                  key={label}
-                  className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5"
-                >
-                  <span className="text-sm font-medium text-foreground">{label}</span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${bg} ${color}`}>
-                    {count} {count === 1 ? "issue" : "issues"}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="h-px bg-border" />
-
-            <div className="space-y-2">
-              {[
-                "Automated site crawling + axe-core audits",
-                "PDF, CSV, and JSON report exports",
-                "SHA-256 tamper-evident hashing",
-                "Shareable report links with expiry",
-              ].map((text) => (
-                <div key={text} className="flex items-center gap-2.5 text-sm text-foreground">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-pass" aria-hidden="true" />
-                  {text}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Trust Bar ──────────────────────────────────────────────────────── */}
-      <div className="border-y border-border bg-sidebar py-10">
-        <div className="mx-auto max-w-4xl px-6 lg:px-10 text-center">
-          <p className="text-sm text-muted">
-            Trusted by{" "}
-            <span className="font-semibold text-foreground">1,000+ compliance teams</span>{" "}
-            at banks, government agencies, and enterprise organisations worldwide.
-          </p>
-        </div>
-      </div>
-
-      {/* ── Problem → Solution ─────────────────────────────────────────────── */}
-      <section className="mx-auto max-w-6xl px-6 lg:px-10 py-20">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl font-bold text-foreground lg:text-4xl">
-            Accessibility auditing shouldn&apos;t be this hard.
-          </h2>
-          <p className="mt-4 text-base text-muted max-w-2xl mx-auto">
-            Most organisations are caught between slow manual processes and incomplete
-            tooling. EnableStack closes the gap.
-          </p>
-        </div>
-
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div
-            className="rounded-2xl border border-border bg-card p-8 space-y-5"
-            style={{ boxShadow: "var(--shadow-card)" }}
-          >
-            <p className="text-xs font-semibold uppercase tracking-widest text-fail">
-              The problem
-            </p>
-            <h3 className="text-xl font-semibold text-foreground">Without EnableStack</h3>
-            <div className="space-y-3">
-              {problems.map((p) => (
-                <div key={p} className="flex items-start gap-3 text-sm text-muted">
-                  <XCircle className="h-4 w-4 mt-0.5 shrink-0 text-fail" aria-hidden="true" />
-                  {p}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-primary/20 bg-primary-50 p-8 space-y-5">
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary">
-              The solution
-            </p>
-            <h3 className="text-xl font-semibold text-foreground">With EnableStack</h3>
-            <div className="space-y-3">
-              {solutions.map((s) => (
-                <div key={s} className="flex items-start gap-3 text-sm text-foreground">
-                  <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-pass" aria-hidden="true" />
-                  {s}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Features ───────────────────────────────────────────────────────── */}
-      <section id="features" className="border-t border-border bg-sidebar py-20">
-        <div className="mx-auto max-w-6xl px-6 lg:px-10">
-          <div className="text-center mb-12">
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">
-              Platform capabilities
-            </p>
-            <h2 className="text-3xl font-bold text-foreground lg:text-4xl">
-              Everything you need to stay compliant.
-            </h2>
-            <p className="mt-4 text-base text-muted max-w-2xl mx-auto">
-              Built for compliance officers, developers, and QA teams who need
-              reliable, reproducible accessibility evidence.
-            </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {features.map(({ icon: Icon, title, description }) => (
-              <div
-                key={title}
-                className="rounded-2xl border border-border bg-card p-6 transition-shadow duration-200 hover:shadow-[var(--shadow-card-hover)]"
-                style={{ boxShadow: "var(--shadow-card)" }}
+              <h2 className="text-sm font-semibold text-zinc-900">
+                Discovered URLs ({urls.length})
+              </h2>
+              <button
+                onClick={downloadTxt}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 transition-colors shadow-sm"
               >
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary-50 text-primary">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <h3 className="text-base font-semibold text-foreground">{title}</h3>
-                <p className="mt-2 text-sm text-muted leading-relaxed">{description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── How It Works ───────────────────────────────────────────────────── */}
-      <section id="how-it-works" className="mx-auto max-w-6xl px-6 lg:px-10 py-20">
-        <div className="text-center mb-12">
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">
-            Simple process
-          </p>
-          <h2 className="text-3xl font-bold text-foreground lg:text-4xl">
-            From URL to compliance report in minutes.
-          </h2>
-        </div>
-
-        <div className="grid gap-10 lg:grid-cols-3">
-          {steps.map(({ number, title, description }) => (
-            <div key={number} className="space-y-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-white text-sm font-bold tracking-wide">
-                {number}
-              </div>
-              <h3 className="text-base font-semibold text-foreground">{title}</h3>
-              <p className="text-sm text-muted leading-relaxed">{description}</p>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                  />
+                </svg>
+                Download .txt
+              </button>
             </div>
-          ))}
-        </div>
-      </section>
 
-      {/* ── ROI Stats ──────────────────────────────────────────────────────── */}
-      <div className="bg-primary py-16">
-        <div className="mx-auto max-w-6xl px-6 lg:px-10">
-          <div className="grid grid-cols-2 gap-10 lg:grid-cols-4">
-            {stats.map(({ value, label }) => (
-              <div key={label} className="text-center">
-                <p className="text-4xl font-bold text-white">{value}</p>
-                <p className="mt-2 text-sm text-white/70">{label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Use Cases ──────────────────────────────────────────────────────── */}
-      <section className="border-t border-border bg-sidebar py-20">
-        <div className="mx-auto max-w-6xl px-6 lg:px-10">
-          <div className="text-center mb-12">
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">
-              Built for your industry
-            </p>
-            <h2 className="text-3xl font-bold text-foreground lg:text-4xl">
-              Accessibility compliance across every sector.
-            </h2>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            {useCases.map(({ icon: Icon, title, description }) => (
-              <div
-                key={title}
-                className="flex items-start gap-4 rounded-2xl border border-border bg-card p-6"
-                style={{ boxShadow: "var(--shadow-card)" }}
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-foreground">{title}</h3>
-                  <p className="mt-1.5 text-sm text-muted leading-relaxed">{description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Enterprise Trust ───────────────────────────────────────────────── */}
-      <section className="mx-auto max-w-6xl px-6 lg:px-10 py-16">
-        <div
-          className="rounded-2xl border border-border bg-card p-8 lg:p-10 text-center"
-          style={{ boxShadow: "var(--shadow-card)" }}
-        >
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-4">
-            Security &amp; compliance
-          </p>
-          <h2 className="text-2xl font-bold text-foreground">
-            Built to enterprise security standards.
-          </h2>
-          <p className="mt-3 text-sm text-muted max-w-xl mx-auto leading-relaxed">
-            EnableStack is designed with security-first principles. Scan data is
-            encrypted at rest and in transit. Every report is tamper-evident with
-            SHA-256 hashing.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            {complianceBadges.map((badge) => (
-              <div
-                key={badge}
-                className="rounded-lg border border-border bg-sidebar px-4 py-2 text-xs font-semibold text-foreground"
-              >
-                {badge}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Pricing ────────────────────────────────────────────────────────── */}
-      <section id="pricing" className="border-t border-border bg-sidebar py-20">
-        <div className="mx-auto max-w-6xl px-6 lg:px-10">
-          <div className="text-center mb-12">
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">
-              Transparent pricing
-            </p>
-            <h2 className="text-3xl font-bold text-foreground lg:text-4xl">
-              Start free. Scale with confidence.
-            </h2>
-            <p className="mt-4 text-base text-muted max-w-xl mx-auto">
-              No hidden fees. No lock-in. Cancel anytime.
-            </p>
-          </div>
-
-          <div className="grid gap-5 lg:grid-cols-3">
-            {pricing.map(({ name, price, period, description, features: fs, cta, href, highlight }) => (
-              <div
-                key={name}
-                className={`flex flex-col gap-6 rounded-2xl border p-8 ${
-                  highlight ? "border-primary bg-primary" : "border-border bg-card"
-                }`}
-                style={{ boxShadow: "var(--shadow-card)" }}
-              >
-                <div>
-                  <p
-                    className={`text-xs font-semibold uppercase tracking-widest ${
-                      highlight ? "text-white/60" : "text-muted"
-                    }`}
-                  >
-                    {name}
-                  </p>
-                  <div className="mt-2 flex items-baseline gap-1">
-                    <span
-                      className={`text-4xl font-bold ${
-                        highlight ? "text-white" : "text-foreground"
-                      }`}
-                    >
-                      {price}
-                    </span>
-                    {period && (
-                      <span className={`text-sm ${highlight ? "text-white/60" : "text-muted"}`}>
-                        {period}
+            <div className="bg-white rounded-xl border border-zinc-200 shadow-sm overflow-hidden">
+              <div className="max-h-96 overflow-y-auto">
+                <ul className="divide-y divide-zinc-100">
+                  {urls.map((u, i) => (
+                    <li key={i} className="flex items-center gap-3 px-4 py-2.5 hover:bg-zinc-50">
+                      <span className="text-xs text-zinc-400 tabular-nums w-6 text-right shrink-0">
+                        {i + 1}
                       </span>
-                    )}
-                  </div>
-                  <p className={`mt-2 text-sm ${highlight ? "text-white/70" : "text-muted"}`}>
-                    {description}
-                  </p>
-                </div>
-
-                <div className="flex-1 space-y-3">
-                  {fs.map((f) => (
-                    <div key={f} className="flex items-center gap-2.5 text-sm">
-                      <CheckCircle2
-                        className={`h-4 w-4 shrink-0 ${highlight ? "text-white/70" : "text-pass"}`}
-                        aria-hidden="true"
-                      />
-                      <span className={highlight ? "text-white/90" : "text-foreground"}>{f}</span>
-                    </div>
+                      <a
+                        href={u}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-zinc-700 hover:text-zinc-900 truncate"
+                      >
+                        {u}
+                      </a>
+                    </li>
                   ))}
-                </div>
-
-                <Link href={href} className="block">
-                  <Button
-                    className="w-full justify-center"
-                    variant={highlight ? "secondary" : "primary"}
-                    size="lg"
-                  >
-                    {cta}
-                  </Button>
-                </Link>
+                </ul>
               </div>
-            ))}
+            </div>
           </div>
+        )}
 
-          <p className="mt-8 text-center text-sm text-muted">
-            Need custom volumes or on-premise deployment?{" "}
-            <Link href="/register" className="font-semibold text-primary hover:underline">
-              Contact our sales team →
-            </Link>
-          </p>
-        </div>
-      </section>
-
-      {/* ── FAQ ────────────────────────────────────────────────────────────── */}
-      <section id="faq" className="mx-auto max-w-3xl px-6 lg:px-10 py-20">
-        <div className="text-center mb-12">
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">
-            Common questions
-          </p>
-          <h2 className="text-3xl font-bold text-foreground lg:text-4xl">
-            Frequently asked questions.
-          </h2>
-        </div>
-
-        <div className="space-y-2">
-          {faqs.map(({ q, a }) => (
-            <details
-              key={q}
-              className="group rounded-xl border border-border bg-card overflow-hidden"
-            >
-              <summary className="flex cursor-pointer items-center justify-between gap-4 px-6 py-4 text-sm font-semibold text-foreground hover:bg-sidebar transition-colors [list-style:none] [&::-webkit-details-marker]:hidden">
-                {q}
-                <ChevronDown
-                  className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div className="border-t border-border px-6 pb-5 pt-4 text-sm text-muted leading-relaxed">
-                {a}
-              </div>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      {/* ── Final CTA ──────────────────────────────────────────────────────── */}
-      <section className="bg-primary py-20">
-        <div className="mx-auto max-w-3xl px-6 lg:px-10 text-center">
-          <h2 className="text-3xl font-bold text-white lg:text-4xl">
-            Make Accessibility Your<br />Competitive Advantage.
-          </h2>
-          <p className="mt-4 text-base text-white/70 max-w-xl mx-auto leading-relaxed">
-            Join thousands of teams using EnableStack to ship compliant, inclusive
-            digital experiences — without slowing down delivery.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-4">
-            <Link href="/register">
-              <Button variant="secondary" size="lg" icon={<ArrowRight className="h-4 w-4" />}>
-                Start Free Audit
-              </Button>
-            </Link>
-            <Link
-              href="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 px-6 py-3 text-base font-semibold text-white transition-all duration-200 hover:bg-white/10 active:scale-[0.98]"
-            >
-              Book Demo
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Footer ─────────────────────────────────────────────────────────── */}
-      <footer className="border-t border-border bg-card py-16">
-        <div className="mx-auto max-w-6xl px-6 lg:px-10">
-          <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-
-            {/* Brand */}
-            <div className="space-y-4">
-              <Link href="/" className="inline-flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-                  <Shield className="h-5 w-5 text-white" strokeWidth={2.5} />
-                </div>
-                <span className="text-base font-bold text-foreground tracking-tight">
-                  EnableStack
+        {/* Stats */}
+        {stats && (
+          <div className="bg-white rounded-xl border border-zinc-200 p-4 shadow-sm">
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-600">
+              <span>
+                <span className="font-medium text-zinc-900">{stats.totalUrls}</span> URLs found
+              </span>
+              <span>
+                <span className="font-medium text-zinc-900">{stats.pagesScanned}</span> pages
+                scanned
+              </span>
+              <span>
+                <span className="font-medium text-zinc-900">
+                  {formatDuration(stats.durationMs)}
+                </span>{" "}
+                elapsed
+              </span>
+              <span>
+                Sitemap{" "}
+                <span className="font-medium text-zinc-900">
+                  {stats.sitemapFound ? "found" : "not found"}
                 </span>
-              </Link>
-              <p className="text-sm text-muted leading-relaxed max-w-xs">
-                Enterprise-grade accessibility auditing platform. WCAG&nbsp;2.1&nbsp;AA
-                compliance made scalable.
-              </p>
-              <p className="text-xs text-muted-light">
-                © {new Date().getFullYear()} EnableStack. All rights reserved.
-              </p>
-            </div>
-
-            {/* Product */}
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-foreground mb-4">
-                Product
-              </p>
-              <ul className="space-y-3 text-sm text-muted">
-                {[
-                  ["Features", "#features"],
-                  ["How it works", "#how-it-works"],
-                  ["Pricing", "#pricing"],
-                  ["Changelog", "#"],
-                ].map(([label, href]) => (
-                  <li key={label}>
-                    <a href={href} className="hover:text-foreground transition-colors">
-                      {label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Company */}
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-foreground mb-4">
-                Company
-              </p>
-              <ul className="space-y-3 text-sm text-muted">
-                {[
-                  ["About", "#"],
-                  ["Blog", "#"],
-                  ["Careers", "#"],
-                  ["Contact", "#"],
-                ].map(([label, href]) => (
-                  <li key={label}>
-                    <a href={href} className="hover:text-foreground transition-colors">
-                      {label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Legal */}
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-foreground mb-4">
-                Legal
-              </p>
-              <ul className="space-y-3 text-sm text-muted">
-                {[
-                  ["Privacy Policy", "#"],
-                  ["Terms of Service", "#"],
-                  ["Cookie Policy", "#"],
-                  ["Accessibility", "#"],
-                ].map(([label, href]) => (
-                  <li key={label}>
-                    <a href={href} className="hover:text-foreground transition-colors">
-                      {label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              </span>
+              <span>
+                <span className="font-medium text-zinc-900">
+                  {Object.keys(stats.patterns).length}
+                </span>{" "}
+                URL patterns
+              </span>
             </div>
           </div>
-        </div>
-      </footer>
-
+        )}
+      </div>
     </div>
   );
 }
